@@ -145,6 +145,47 @@ describe("EmbeddingService", () => {
 
     const updated = await KbDocumentModel.findById(doc.id);
     expect(updated?.embeddingStatus).toBe("failed");
+    expect(updated?.embeddingError).toBe("unknown");
+  });
+
+  test("stores classified embedding failure reason", async ({
+    makeOrganization,
+    makeKnowledgeBase,
+    makeKnowledgeBaseConnector,
+  }) => {
+    const org = await makeOrganization();
+    const kb = await makeKnowledgeBase(org.id);
+    const connector = await makeKnowledgeBaseConnector(kb.id, org.id);
+
+    const doc = await KbDocumentModel.create({
+      connectorId: connector.id,
+      organizationId: org.id,
+      title: "Auth Failure Doc",
+      content: "Content",
+      contentHash: "hash-api-key-failure",
+      embeddingStatus: "pending",
+    });
+
+    await KbChunkModel.insertMany([
+      {
+        documentId: doc.id,
+        content: "Some chunk",
+        chunkIndex: 0,
+      },
+    ]);
+
+    const authError = Object.assign(new Error("Incorrect API key"), {
+      status: 401,
+    });
+    const OpenAIMod = (await import("openai")).default;
+    Object.setPrototypeOf(authError, OpenAIMod.APIError.prototype);
+    mockEmbeddingsCreate.mockRejectedValueOnce(authError);
+
+    await embeddingService.processDocument(doc.id, makeEmbeddingContext());
+
+    const updated = await KbDocumentModel.findById(doc.id);
+    expect(updated?.embeddingStatus).toBe("failed");
+    expect(updated?.embeddingError).toBe("api_key");
   });
 
   test("no chunks marks document as completed with chunkCount 0", async ({

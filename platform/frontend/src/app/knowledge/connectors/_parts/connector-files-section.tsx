@@ -37,10 +37,12 @@ function FileStatusBadge({
   processingStatus,
   embeddingStatus,
   processingError,
+  embeddingError,
 }: {
   processingStatus?: string;
   embeddingStatus: string;
   processingError?: string | null;
+  embeddingError?: string | null;
 }) {
   if (processingStatus && processingStatus !== "completed") {
     const variants = {
@@ -95,18 +97,33 @@ function FileStatusBadge({
     failed: "Failed",
   };
 
-  return (
-    <Badge
-      variant={
-        variants[embeddingStatus as keyof typeof variants] ?? "secondary"
-      }
-      className="capitalize text-xs"
-    >
+  const variant =
+    variants[embeddingStatus as keyof typeof variants] ?? "secondary";
+  const label =
+    labels[embeddingStatus as keyof typeof labels] ?? embeddingStatus;
+  const badgeClassName =
+    embeddingStatus === "failed"
+      ? "capitalize text-xs cursor-help"
+      : "capitalize text-xs";
+
+  const badge = (
+    <Badge variant={variant} className={badgeClassName}>
       {embeddingStatus === "processing" && (
         <Loader2 className="h-3 w-3 mr-1 animate-spin" />
       )}
-      {labels[embeddingStatus as keyof typeof labels] ?? embeddingStatus}
+      {label}
     </Badge>
+  );
+
+  if (embeddingStatus !== "failed") return badge;
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{badge}</TooltipTrigger>
+      <TooltipContent>
+        {getEmbeddingErrorMessage(embeddingError)}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -125,8 +142,26 @@ function FileStatusCell({
       processingStatus={current.processingStatus}
       embeddingStatus={current.embeddingStatus}
       processingError={current.processingError}
+      embeddingError={current.embeddingError}
     />
   );
+}
+
+function getEmbeddingErrorMessage(error?: string | null): string {
+  switch (error) {
+    case "api_key":
+      return "Embedding failed because the provider API key was rejected";
+    case "rate_limit":
+      return "Embedding failed because the provider rate limit was reached";
+    case "model_not_found":
+      return "Embedding failed because the configured model was not found";
+    case "dimension_mismatch":
+      return "Embedding failed because the model dimensions do not match the configured index";
+    case "provider_error":
+      return "Embedding failed because the provider returned an error";
+    default:
+      return "Embedding failed. Check the embedding provider configuration and logs for details";
+  }
 }
 
 function DeleteFileButton({

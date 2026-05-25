@@ -2,7 +2,11 @@ import { eq } from "drizzle-orm";
 import JSZip from "jszip";
 import db, { schema } from "@/database";
 import * as fileProcessor from "@/knowledge-base/connectors/file-upload/file-processor";
-import { KbUploadedFileModel, KnowledgeBaseConnectorModel } from "@/models";
+import {
+  KbDocumentModel,
+  KbUploadedFileModel,
+  KnowledgeBaseConnectorModel,
+} from "@/models";
 import type { FastifyInstanceWithZod } from "@/server";
 import { createFastifyInstance } from "@/server";
 import { afterEach, beforeEach, describe, expect, test, vi } from "@/test";
@@ -450,6 +454,16 @@ describe("connector file upload routes", () => {
       });
 
       const fileId = uploadResponse.json().results[0].fileId;
+      await KbDocumentModel.create({
+        connectorId: fileUploadConnector.id,
+        organizationId,
+        sourceId: fileId,
+        title: "single.txt",
+        content: "Single file content",
+        contentHash: "single-file-content",
+        embeddingStatus: "failed",
+        embeddingError: "rate_limit",
+      });
 
       const response = await app.inject({
         method: "GET",
@@ -465,6 +479,7 @@ describe("connector file upload routes", () => {
         mimeType: "text/plain",
       });
       expect(file).toHaveProperty("embeddingStatus");
+      expect(file.embeddingError).toBe("rate_limit");
       expect(file).toHaveProperty("createdAt");
     });
 
@@ -503,6 +518,23 @@ describe("connector file upload routes", () => {
         url: `/api/connectors/${fileUploadConnector.id}/files`,
         payload,
       });
+      const uploadedFile = await KbUploadedFileModel.findByContentHash(
+        fileUploadConnector.id,
+        KbUploadedFileModel.computeContentHash(
+          Buffer.from("File list test content").toString("base64"),
+        ),
+      );
+      if (!uploadedFile) throw new Error("Uploaded file not found");
+      await KbDocumentModel.create({
+        connectorId: fileUploadConnector.id,
+        organizationId,
+        sourceId: uploadedFile.id,
+        title: "listed.txt",
+        content: "File list test content",
+        contentHash: "listed-file-content",
+        embeddingStatus: "failed",
+        embeddingError: "dimension_mismatch",
+      });
 
       const listResponse = await app.inject({
         method: "GET",
@@ -519,6 +551,7 @@ describe("connector file upload routes", () => {
       expect(listBody.data[0]).toHaveProperty("id");
       expect(listBody.data[0]).toHaveProperty("contentHash");
       expect(listBody.data[0]).toHaveProperty("embeddingStatus");
+      expect(listBody.data[0].embeddingError).toBe("dimension_mismatch");
     });
   });
 

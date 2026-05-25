@@ -128875,6 +128875,18 @@
                               "completed",
                               "failed"
                             ]
+                          },
+                          "embeddingError": {
+                            "nullable": true,
+                            "type": "string",
+                            "enum": [
+                              "api_key",
+                              "rate_limit",
+                              "model_not_found",
+                              "dimension_mismatch",
+                              "provider_error",
+                              "unknown"
+                            ]
                           }
                         },
                         "required": [
@@ -128887,7 +128899,8 @@
                           "createdAt",
                           "processingStatus",
                           "processingError",
-                          "embeddingStatus"
+                          "embeddingStatus",
+                          "embeddingError"
                         ],
                         "additionalProperties": false
                       }
@@ -129251,6 +129264,18 @@
                         "completed",
                         "failed"
                       ]
+                    },
+                    "embeddingError": {
+                      "nullable": true,
+                      "type": "string",
+                      "enum": [
+                        "api_key",
+                        "rate_limit",
+                        "model_not_found",
+                        "dimension_mismatch",
+                        "provider_error",
+                        "unknown"
+                      ]
                     }
                   },
                   "required": [
@@ -129263,7 +129288,8 @@
                     "createdAt",
                     "processingStatus",
                     "processingError",
-                    "embeddingStatus"
+                    "embeddingStatus",
+                    "embeddingError"
                   ],
                   "additionalProperties": false
                 }
