@@ -410,6 +410,50 @@ describe("trusted-data evaluation (provider-agnostic)", () => {
       });
     });
 
+    test("applies blocked tool result updates when context starts untrusted", async () => {
+      await TrustedDataPolicyModel.create({
+        toolId,
+        conditions: [{ key: "source", operator: "equal", value: "blocked" }],
+        action: "block_always",
+        description: "Block sensitive source",
+      });
+
+      const commonMessages: CommonMessage[] = [
+        { role: "user", content: "Read this issue" },
+        {
+          role: "tool",
+          toolCalls: [
+            {
+              id: "call_blocked_context",
+              name: "get_emails",
+              content: { source: "blocked", payload: "raw tool result" },
+              isError: false,
+            },
+          ],
+        },
+      ];
+
+      const result = await evaluateIfContextIsTrusted(
+        commonMessages,
+        agentId,
+        organizationId,
+        undefined,
+        true,
+        "restrictive",
+        { teamIds: [] },
+      );
+
+      expect(result.contextIsTrusted).toBe(false);
+      expect(result.toolResultUpdates).toEqual({
+        call_blocked_context:
+          "[Content blocked by policy: Data blocked by policy: Block sensitive source]",
+      });
+      expect(result.unsafeContextBoundary).toEqual({
+        kind: "preexisting_untrusted",
+        reason: "agent_configured_untrusted",
+      });
+    });
+
     test("handles multiple tool calls with mixed trust", async () => {
       // Create policies
       await TrustedDataPolicyModel.create({
